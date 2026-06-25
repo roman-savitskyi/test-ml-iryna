@@ -2,7 +2,9 @@ from pathlib import Path
 
 from llm.ml_config import COUNTRY_COLS
 
-# Mirrors load_model.ML_MODELS_DIR: <repo>/backend/predictions/models
+# Canonical model artifacts dir (this file lives in predictions/, models/ beside
+# it). Resolved from the file location so it works in the repo and the Docker
+# image alike; load_model and the residual stats both consume it.
 ML_MODELS_DIR = Path(__file__).resolve().parent / "models"
 RESIDUAL_STATS_PATH = ML_MODELS_DIR / "residual_stats.json"
 
