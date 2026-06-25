@@ -7,12 +7,13 @@ Measures, per target axis and on two datasets:
 
 Datasets:
   TRAIN  = sample of non-linear-voters.csv  (in-distribution)
-  REAL   = dataset_real.csv                  (real held-out test)
+  REAL   = dataset_real.csv
 
-Reading the result:
-  low std-ratio on BOTH + low train R^2  -> underfit / irreducible noise (P2 limited)
-  good train R^2 but low REAL R^2         -> domain shift (synthetic->real)
-  std-ratio ~ sqrt(R^2)                    -> inherent mean-shrinkage (P3 needed)
+CAVEAT: dataset_real's 74 rows are concatenated INTO non-linear-voters.csv
+(source=="real"), so this "REAL" column is NOT a clean generalization test —
+it is evaluated on rows the model trained on. The honest synth->real number
+needs the real rows held OUT of training (see train_eval / the analysis notes).
+Kept here only for the per-axis spread (flatness) picture.
 
 Run:  python -m predictions.diagnose_model
 """

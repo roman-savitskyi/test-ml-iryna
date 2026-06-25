@@ -14,6 +14,8 @@ from domain.voter_schemas.voting_group import VotingGroup
 from helpers.sort_voters_by_regions import sort_voters_by_regions
 from predictions.ml_config import (
     AXIS_RANGES,
+    CALIBRATION_STATS_PATH,
+    DEMOGRAPHIC_WEIGHT,
     MODEL_OUTPUT_COLS,
     RESIDUAL_STATS_PATH,
 )
@@ -44,6 +46,56 @@ def sample_voter_prediction(mean_pred, seed: int) -> np.ndarray:
         return mean
     rng = np.random.default_rng(seed)
     return mean + rng.normal(0.0, RESIDUAL_STD)
+
+
+def _load_calibration():
+    if not CALIBRATION_STATS_PATH.exists():
+        return None
+    s = json.loads(CALIBRATION_STATS_PATH.read_text())
+    order = {c: i for i, c in enumerate(MODEL_OUTPUT_COLS)}
+    idx = [s["columns"].index(c) for c in MODEL_OUTPUT_COLS] if s.get("columns") else None
+
+    def arr(key):
+        a = np.asarray(s[key], dtype=float)
+        return a[idx] if idx is not None else a
+
+    corr = np.asarray(s["real_corr"], dtype=float)
+    if idx is not None:
+        corr = corr[np.ix_(idx, idx)]
+    try:
+        chol = np.linalg.cholesky(corr)
+    except np.linalg.LinAlgError:
+        chol = np.eye(len(MODEL_OUTPUT_COLS))
+    return {
+        "real_mean": arr("real_mean"),
+        "real_std": arr("real_std"),
+        "pred_mean": arr("synth_pred_mean"),
+        "pred_std": np.maximum(arr("synth_pred_std"), 1e-9),
+        "chol": chol,
+    }
+
+
+_CALIB = _load_calibration()
+
+
+def sample_calibrated_preference(mean_pred, seed: int) -> np.ndarray:
+    """Draw a voter calibrated to the REAL preference distribution.
+
+    Because demographics barely predict preferences in the real data, the draw
+    is a weak demographic tilt (z-scored model prediction, weight beta) plus a
+    correlated noise term, mapped onto the real mean/std/correlations. The
+    resulting electorate matches the real preference distribution by
+    construction while demographics still nudge each voter. Seeded per voter.
+    """
+    mean = np.asarray(mean_pred, dtype=float)
+    if _CALIB is None:
+        return mean
+    beta = DEMOGRAPHIC_WEIGHT
+    tilt = (mean - _CALIB["pred_mean"]) / _CALIB["pred_std"]
+    rng = np.random.default_rng(seed)
+    corr_noise = _CALIB["chol"] @ rng.normal(size=len(mean))
+    z = beta * tilt + np.sqrt(1.0 - beta**2) * corr_noise
+    return _CALIB["real_mean"] + _CALIB["real_std"] * z
 
 
 def normalize_axes(vector) -> np.ndarray:

@@ -12,6 +12,7 @@ from predictions import ml_config
 from predictions.helpers import (
     add_priorities,
     normalize_axes,
+    sample_calibrated_preference,
     sample_voter_prediction,
 )
 from predictions.load_model import load_model
@@ -39,7 +40,9 @@ def _predict_ideal_voter_vectors(
         row = voter.voter_to_ml_row()
         df = pd.DataFrame([row])
         voter_result = _predict(df)[0]
-        if ml_config.ENABLE_VOTER_SAMPLING:
+        if ml_config.ENABLE_REAL_CALIBRATION:
+            voter_result = sample_calibrated_preference(voter_result, voter.id.int)
+        elif ml_config.ENABLE_VOTER_SAMPLING:
             voter_result = sample_voter_prediction(voter_result, voter.id.int)
         voter.update_preferences(voter_result)
     return voters

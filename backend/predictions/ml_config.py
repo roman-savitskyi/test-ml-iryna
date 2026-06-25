@@ -7,6 +7,7 @@ from llm.ml_config import COUNTRY_COLS
 # image alike; load_model and the residual stats both consume it.
 ML_MODELS_DIR = Path(__file__).resolve().parent / "models"
 RESIDUAL_STATS_PATH = ML_MODELS_DIR / "residual_stats.json"
+CALIBRATION_STATS_PATH = ML_MODELS_DIR / "calibration_stats.json"
 
 CAT_COLS = [
     "age",
@@ -66,6 +67,15 @@ MODEL_OUTPUT_COLS = [
 # P3: model the voter as a draw y ~ N(model.predict, residual_std) instead of the
 # conditional mean, restoring the population heterogeneity a mean-model loses.
 ENABLE_VOTER_SAMPLING = True
+
+# Real-calibrated electorate (finalize): the demographics->preference signal in
+# real data is weak, so the simulated electorate is shaped to match the REAL
+# preference distribution (mean/std/correlations from dataset_real) with only a
+# weak demographic tilt. Supersedes plain P3 sampling when enabled.
+ENABLE_REAL_CALIBRATION = True
+# Weight of the demographic prior in the calibrated draw (~sqrt of the real
+# demographics->preference R^2, which is low -> demographics nudge, not drive).
+DEMOGRAPHIC_WEIGHT = 0.3
 
 # Canonical (lo, hi) ranges for the 8 matched voter<->candidate axes.
 # Order MUST match get_ideal_vector() and CandidateScores.as_vector().
