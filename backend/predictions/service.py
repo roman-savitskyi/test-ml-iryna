@@ -16,11 +16,20 @@ from predictions.helpers import (
 )
 from predictions.load_model import load_model
 
-ML_MODEL = load_model()
+_ML_MODEL = None
+
+
+def _get_model():
+    """Load the model lazily so importing this module never fails on a missing
+    model (keeps `manage.py check`, migrations and tooling importable)."""
+    global _ML_MODEL
+    if _ML_MODEL is None:
+        _ML_MODEL = load_model()
+    return _ML_MODEL
 
 
 def _predict(df):
-    return ML_MODEL.predict(df)
+    return _get_model().predict(df)
 
 
 def _predict_ideal_voter_vectors(
