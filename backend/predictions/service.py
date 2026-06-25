@@ -1,6 +1,5 @@
 from uuid import UUID
 
-import numpy as np
 import pandas as pd
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -9,7 +8,12 @@ from domain.candidate_schemas.types import CandidateScoresMap
 from domain.voter_schemas.calculation_voting_group import (
     CalculationVotingGroup,
 )
-from predictions.helpers import add_priorities
+from predictions import ml_config
+from predictions.helpers import (
+    add_priorities,
+    normalize_axes,
+    sample_voter_prediction,
+)
 from predictions.load_model import load_model
 
 ML_MODEL = load_model()
@@ -26,6 +30,8 @@ def _predict_ideal_voter_vectors(
         row = voter.voter_to_ml_row()
         df = pd.DataFrame([row])
         voter_result = _predict(df)[0]
+        if ml_config.ENABLE_VOTER_SAMPLING:
+            voter_result = sample_voter_prediction(voter_result, voter.id.int)
         voter.update_preferences(voter_result)
     return voters
 
@@ -41,10 +47,10 @@ def predict_ideal_voter_vectors_by_regions(
 def _predict_candidate_voter_similarity(
     voter: CalculationVotingGroup, candidate: CandidateScores
 ):
-    voter_vector = voter.get_ideal_vector()
-    cand_vector = candidate.as_vector()
-    v1 = np.array(voter_vector).reshape(1, -1)
-    v2 = np.array(cand_vector).reshape(1, -1)
+    voter_vector = normalize_axes(voter.get_ideal_vector())
+    cand_vector = normalize_axes(candidate.as_vector())
+    v1 = voter_vector.reshape(1, -1)
+    v2 = cand_vector.reshape(1, -1)
     return cosine_similarity(v1, v2)[0][0]
 
 
